@@ -1,0 +1,1 @@
+export function initAuthDom(): void;

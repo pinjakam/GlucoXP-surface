@@ -1,2 +1,3 @@
-# Healthcare-VIte
-Terveyssovellusten ohjelmistotuotanto
+# Healthcare-Vite
+
+# npm install + npm run dev
