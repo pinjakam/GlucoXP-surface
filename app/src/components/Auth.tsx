@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react"
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react"
 import { fetchCurrentUser, loginAccount, registerAccount } from "../api/auth"
 import "./Auth.css"
+import Dashboard from "./Dashboard.tsx"
 
 type Mode = "login" | "signup"
 type Theme = "light" | "dark"
@@ -93,10 +94,6 @@ function isEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
 }
 
-function firstName(name: string) {
-  return name.trim().split(/\s+/)[0] || name
-}
-
 export default function Auth() {
   const uid = useId()
   const messageId = `${uid}-message`
@@ -175,7 +172,7 @@ export default function Auth() {
     setSession(next)
   }
 
-  function signOut() {
+  const signOut = useCallback(() => {
     try {
       localStorage.removeItem(KEYS.session)
     } catch {
@@ -187,7 +184,7 @@ export default function Auth() {
     setInvalid(null)
     setMessage(null)
     setMode("login")
-  }
+  }, [])
 
   function onForgot() {
     const trimmed = email.trim()
@@ -267,6 +264,15 @@ export default function Auth() {
 
   return (
     <div className="auth-page" data-theme={theme}>
+      {session ? (
+        <Dashboard
+          token={session.token}
+          name={session.name}
+          theme={theme}
+          onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
+          onSignOut={signOut}
+        />
+      ) : (
       <main className="auth-layout">
         <header className="narrow-logo">
           <Mark />
@@ -291,9 +297,8 @@ export default function Auth() {
           </ul>
         </section>
 
-        <section className="auth-card" aria-label={session ? "Signed in" : "Account"}>
+        <section className="auth-card" aria-label="Account">
           <div className="card-toolbar">
-            {session ? null : (
               <div className="mode-switch" role="tablist" aria-label="Account action">
                 <button
                   type="button"
@@ -312,30 +317,9 @@ export default function Auth() {
                   Create account
                 </button>
               </div>
-            )}
             <ThemeToggle theme={theme} onToggle={() => setTheme(theme === "dark" ? "light" : "dark")} />
           </div>
 
-          {session ? (
-            <div className="signed-in">
-              <h1>Hey, {firstName(session.name)}.</h1>
-              <p className="lede">
-                You're in. Log a glucose reading to open your streak — that's 25 XP.
-              </p>
-              <ul className="next-steps">
-                {QUESTS.map((quest) => (
-                  <li key={quest.title}>
-                    <span>{quest.title}</span>
-                    <span className="xp">{quest.reward}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="hint">Signed in with your Rally account.</p>
-              <button type="button" className="secondary" onClick={signOut}>
-                Sign out
-              </button>
-            </div>
-          ) : (
             <form className="auth-form" noValidate onSubmit={onSubmit}>
               <h1>{mode === "login" ? "Welcome back" : "Create your account"}</h1>
               <p className="lede">
@@ -441,9 +425,9 @@ export default function Auth() {
                 {busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}
               </button>
             </form>
-          )}
         </section>
       </main>
+      )}
     </div>
   )
 }
