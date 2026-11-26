@@ -2,7 +2,7 @@
   "name": "auth-service",
   "private": true,
   "version": "0.1.0",
-  "description": "Rally authentication microservice",
+  "description": "GlucoXP authentication microservice",
   "main": "dist/index.js",
   "scripts": {
     "dev": "tsx watch src/index.ts",

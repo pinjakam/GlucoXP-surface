@@ -3,14 +3,20 @@ import { createReading, listReadings, type GlucoseReading, type GlucoseUnit } fr
 import { fetchStreak, fetchSummary, type GlucoseSummary } from "../api/stats"
 import "./Dashboard.css"
 
+const XP_PER_READING = 25
+const XP_PER_LEVEL = 500
+
 type Theme = "light" | "dark"
+type Page = "home" | "history" | "profile"
 
 type Props = {
   token: string
   name: string
+  email: string
   theme: Theme
   onToggleTheme: () => void
   onSignOut: () => void
+  onUpdateName: (name: string) => void
 }
 
 function firstName(name: string) {
@@ -38,8 +44,35 @@ function unitLabel(unit: string) {
   return unit === "mg_dl" ? "mg/dL" : "mmol/L"
 }
 
-export default function Dashboard({ token, name, theme, onToggleTheme, onSignOut }: Props) {
+function localDayKey(iso: string) {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ""
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+function todayKey() {
+  const date = new Date()
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+function xpFromReadings(count: number) {
+  const totalXp = count * XP_PER_READING
+  const level = Math.floor(totalXp / XP_PER_LEVEL) + 1
+  const xpInLevel = totalXp % XP_PER_LEVEL
+  return { totalXp, level, xpInLevel }
+}
+
+export default function Dashboard({
+  token,
+  name,
+  email,
+  theme,
+  onToggleTheme,
+  onSignOut,
+  onUpdateName,
+}: Props) {
   const uid = useId()
+  const [page, setPage] = useState<Page>("home")
   const [readings, setReadings] = useState<GlucoseReading[]>([])
   const [summary, setSummary] = useState<GlucoseSummary | null>(null)
   const [streakDays, setStreakDays] = useState<number | null>(null)
@@ -53,6 +86,14 @@ export default function Dashboard({ token, name, theme, onToggleTheme, onSignOut
   const [formError, setFormError] = useState<string | null>(null)
   const [formOk, setFormOk] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+
+  const [profileName, setProfileName] = useState(name)
+  const [profileOk, setProfileOk] = useState<string | null>(null)
+  const [profileError, setProfileError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setProfileName(name)
+  }, [name])
 
   const refresh = useCallback(async () => {
     setLoadError(null)
@@ -129,12 +170,48 @@ export default function Dashboard({ token, name, theme, onToggleTheme, onSignOut
     }
   }
 
+  function onSaveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const next = profileName.trim()
+    if (next.length < 2) {
+      setProfileOk(null)
+      setProfileError("Name needs at least 2 characters.")
+      return
+    }
+    onUpdateName(next)
+    setProfileError(null)
+    setProfileOk("Display name updated on this device.")
+  }
+
   const dark = theme === "dark"
+  const { totalXp, level, xpInLevel } = xpFromReadings(summary?.count ?? readings.length)
+  const xpPercent = (xpInLevel / XP_PER_LEVEL) * 100
+  const todayCount = readings.filter((reading) => localDayKey(reading.measuredAt) === todayKey()).length
+  const goals = [
+    {
+      id: "log-one",
+      label: "Log at least one reading today",
+      detail: `${Math.min(todayCount, 1)} / 1`,
+      done: todayCount >= 1,
+    },
+    {
+      id: "log-three",
+      label: "Hit three checks today",
+      detail: `${Math.min(todayCount, 3)} / 3`,
+      done: todayCount >= 3,
+    },
+    {
+      id: "streak",
+      label: "Keep the streak alive",
+      detail: todayCount >= 1 ? `${streakDays ?? 0} day streak` : "Log today to keep it",
+      done: todayCount >= 1,
+    },
+  ]
 
   return (
     <div className="dash">
       <header className="dash-bar">
-        <p className="mark">
+        <button type="button" className="mark dash-home" onClick={() => setPage("home")}>
           <span className="mark-icon" aria-hidden="true">
             <svg viewBox="0 0 32 32" width="20" height="20">
               <path
@@ -146,9 +223,28 @@ export default function Dashboard({ token, name, theme, onToggleTheme, onSignOut
               />
             </svg>
           </span>
-          Rally
-        </p>
+          GlucoXP
+        </button>
         <div className="dash-actions">
+          <nav className="dash-nav" aria-label="App">
+            <button type="button" aria-current={page === "home" ? "page" : undefined} onClick={() => setPage("home")}>
+              Home
+            </button>
+            <button
+              type="button"
+              aria-current={page === "history" ? "page" : undefined}
+              onClick={() => setPage("history")}
+            >
+              History
+            </button>
+            <button
+              type="button"
+              aria-current={page === "profile" ? "page" : undefined}
+              onClick={() => setPage("profile")}
+            >
+              Edit profile
+            </button>
+          </nav>
           <button
             type="button"
             className="theme-toggle"
@@ -163,94 +259,139 @@ export default function Dashboard({ token, name, theme, onToggleTheme, onSignOut
         </div>
       </header>
 
-      <div className="dash-intro">
-        <h1>Hey, {firstName(name)}.</h1>
-        <p className="lede">Log a reading, keep the streak. Stats come from Rally's stats-service.</p>
-      </div>
-
       {loadError ? (
         <p className="form-message is-error" role="alert">
           {loadError}
         </p>
       ) : null}
 
-      <section className="stat-grid" aria-label="Glucose statistics">
-        <StatCard label="Readings" value={loading ? "…" : String(summary?.count ?? 0)} />
-        <StatCard label="Average" value={loading ? "…" : formatStat(summary?.average)} />
-        <StatCard label="Lowest" value={loading ? "…" : formatStat(summary?.min)} />
-        <StatCard label="Highest" value={loading ? "…" : formatStat(summary?.max)} />
-        <StatCard label="Streak" value={loading ? "…" : `${streakDays ?? 0} day${streakDays === 1 ? "" : "s"}`} xp />
-      </section>
+      {page === "home" ? (
+        <>
+          <div className="dash-intro">
+            <h1>Hey, {firstName(name)}.</h1>
+            <p className="lede">Log a reading, keep the streak.</p>
+          </div>
 
-      <div className="dash-panels">
-        <section className="auth-card dash-card" aria-label="Log glucose">
-          <h2>Log glucose</h2>
-          <p className="lede">One reading keeps the day honest. +25 XP</p>
-          <form className="auth-form" noValidate onSubmit={onSubmit}>
-            <div className="field">
-              <label htmlFor={`${uid}-value`}>Value</label>
-              <input
-                id={`${uid}-value`}
-                name="value"
-                type="number"
-                inputMode="decimal"
-                min="0.1"
-                step="0.1"
-                value={value}
-                onChange={(event) => setValue(event.target.value)}
-                required
-              />
+          <section className="xp-card" aria-label="XP progress">
+            <div className="xp-head">
+              <p className="xp-level">Level {loading ? "…" : level}</p>
+              <p className="xp-count">
+                {loading ? "…" : `${xpInLevel} / ${XP_PER_LEVEL} XP`}
+                <span> · {loading ? "…" : `${totalXp} total`}</span>
+              </p>
             </div>
-            <div className="field">
-              <label htmlFor={`${uid}-unit`}>Unit</label>
-              <select
-                id={`${uid}-unit`}
-                name="unit"
-                value={unit}
-                onChange={(event) => setUnit(event.target.value as GlucoseUnit)}
-              >
-                <option value="mmol_l">mmol/L</option>
-                <option value="mg_dl">mg/dL</option>
-              </select>
+            <div
+              className="xp-track"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={XP_PER_LEVEL}
+              aria-valuenow={loading ? 0 : xpInLevel}
+              aria-label="XP toward next level"
+            >
+              <div className="xp-fill" style={{ width: loading ? "0%" : `${xpPercent}%` }} />
             </div>
-            <div className="field">
-              <label htmlFor={`${uid}-when`}>Measured at</label>
-              <input
-                id={`${uid}-when`}
-                name="measuredAt"
-                type="datetime-local"
-                value={measuredAt}
-                onChange={(event) => setMeasuredAt(event.target.value)}
-                required
-              />
-            </div>
-            <div className="field">
-              <label htmlFor={`${uid}-note`}>Note (optional)</label>
-              <input
-                id={`${uid}-note`}
-                name="note"
-                type="text"
-                maxLength={280}
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-                placeholder="Fasting, after meal…"
-              />
-            </div>
-            <p className={formError ? "form-message is-error" : formOk ? "form-message is-success" : "form-message"} role="status">
-              {formError ?? formOk ?? ""}
-            </p>
-            <button className="submit" type="submit" disabled={saving}>
-              {saving ? "Saving…" : "Save reading"}
-            </button>
-          </form>
-        </section>
+            <p className="hint">Every reading is +{XP_PER_READING} XP. The bar resets every {XP_PER_LEVEL} points.</p>
+          </section>
 
-        <section className="auth-card dash-card" aria-label="Glucose history">
-          <h2>History</h2>
-          <p className="lede">Newest first, from glucose-service.</p>
+          <section className="stat-grid" aria-label="Glucose statistics">
+            <StatCard label="Readings" value={loading ? "…" : String(summary?.count ?? 0)} />
+            <StatCard label="Average" value={loading ? "…" : formatStat(summary?.average)} />
+            <StatCard label="Lowest" value={loading ? "…" : formatStat(summary?.min)} />
+            <StatCard label="Highest" value={loading ? "…" : formatStat(summary?.max)} />
+            <StatCard label="Streak" value={loading ? "…" : `${streakDays ?? 0} day${streakDays === 1 ? "" : "s"}`} />
+          </section>
+
+          <div className="dash-panels">
+            <section className="auth-card dash-card" aria-label="Log glucose">
+              <h2>Log glucose</h2>
+              <p className="lede">One reading keeps the day honest. +{XP_PER_READING} XP</p>
+              <form className="auth-form" noValidate onSubmit={onSubmit}>
+                <div className="field">
+                  <label htmlFor={`${uid}-value`}>Value</label>
+                  <input
+                    id={`${uid}-value`}
+                    name="value"
+                    type="number"
+                    inputMode="decimal"
+                    min="0.1"
+                    step="0.1"
+                    value={value}
+                    onChange={(event) => setValue(event.target.value)}
+                    required
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor={`${uid}-unit`}>Unit</label>
+                  <select
+                    id={`${uid}-unit`}
+                    name="unit"
+                    value={unit}
+                    onChange={(event) => setUnit(event.target.value as GlucoseUnit)}
+                  >
+                    <option value="mmol_l">mmol/L</option>
+                    <option value="mg_dl">mg/dL</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor={`${uid}-when`}>Measured at</label>
+                  <input
+                    id={`${uid}-when`}
+                    name="measuredAt"
+                    type="datetime-local"
+                    value={measuredAt}
+                    onChange={(event) => setMeasuredAt(event.target.value)}
+                    required
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor={`${uid}-note`}>Note (optional)</label>
+                  <input
+                    id={`${uid}-note`}
+                    name="note"
+                    type="text"
+                    maxLength={280}
+                    value={note}
+                    onChange={(event) => setNote(event.target.value)}
+                    placeholder="Fasting, after meal…"
+                  />
+                </div>
+                <p className={formError ? "form-message is-error" : formOk ? "form-message is-success" : "form-message"} role="status">
+                  {formError ?? formOk ?? ""}
+                </p>
+                <button className="submit" type="submit" disabled={saving}>
+                  {saving ? "Saving…" : "Save reading"}
+                </button>
+              </form>
+            </section>
+
+            <section className="auth-card dash-card" aria-label="Daily goals">
+              <h2>Daily goals</h2>
+              <p className="lede">Small checks. Same day, same XP.</p>
+              <ul className="goals">
+                {goals.map((goal) => (
+                  <li key={goal.id} className={goal.done ? "is-done" : undefined}>
+                    <span className="goal-check" aria-hidden="true">
+                      {goal.done ? "✓" : ""}
+                    </span>
+                    <span>
+                      <strong>{goal.label}</strong>
+                      <small>{goal.detail}</small>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        </>
+      ) : null}
+
+      {page === "history" ? (
+        <section className="auth-card dash-card dash-page" aria-label="Glucose history">
+          <h1>History</h1>
+          <p className="lede">Newest first. Every reading is +{XP_PER_READING} XP.</p>
           {loading ? <p className="hint">Loading readings…</p> : null}
           {!loading && readings.length === 0 ? (
-            <p className="hint">No readings yet. Log the first one to open your streak.</p>
+            <p className="hint">No readings yet. Log the first one from Home to open your streak.</p>
           ) : (
             <ul className="history">
               {readings.map((reading) => (
@@ -267,7 +408,41 @@ export default function Dashboard({ token, name, theme, onToggleTheme, onSignOut
             </ul>
           )}
         </section>
-      </div>
+      ) : null}
+
+      {page === "profile" ? (
+        <section className="auth-card dash-card dash-page dash-profile" aria-label="Edit profile">
+          <h1>Edit profile</h1>
+          <p className="lede">Name shows on the dashboard. Email comes from your account.</p>
+          <form className="auth-form" noValidate onSubmit={onSaveProfile}>
+            <div className="field">
+              <label htmlFor={`${uid}-profile-name`}>Display name</label>
+              <input
+                id={`${uid}-profile-name`}
+                name="displayName"
+                type="text"
+                autoComplete="name"
+                value={profileName}
+                onChange={(event) => {
+                  setProfileName(event.target.value)
+                  setProfileOk(null)
+                }}
+                required
+              />
+            </div>
+            <div className="field">
+              <label htmlFor={`${uid}-profile-email`}>Email</label>
+              <input id={`${uid}-profile-email`} type="email" value={email} readOnly />
+            </div>
+            <p className={profileError ? "form-message is-error" : profileOk ? "form-message is-success" : "form-message"} role="status">
+              {profileError ?? profileOk ?? ""}
+            </p>
+            <button className="submit" type="submit">
+              Save name
+            </button>
+          </form>
+        </section>
+      ) : null}
     </div>
   )
 }
@@ -277,12 +452,11 @@ function formatStat(value: number | undefined) {
   return String(value)
 }
 
-function StatCard({ label, value, xp }: { label: string; value: string; xp?: boolean }) {
+function StatCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="stat-card">
       <span className="stat-label">{label}</span>
       <span className="stat-value">{value}</span>
-      {xp ? <span className="xp">Streak</span> : null}
     </div>
   )
 }

@@ -20,9 +20,9 @@ type FormMessage = {
 }
 
 const KEYS = {
-  session: "rally-session",
-  theme: "rally-theme",
-  remember: "rally-remember-email",
+  session: "glucoxp-session",
+  theme: "glucoxp-theme",
+  remember: "glucoxp-remember-email",
 }
 
 const QUESTS = [
@@ -38,7 +38,7 @@ const QUESTS = [
   },
   {
     title: "Catch a reminder",
-    detail: "Show up when Rally nudges you.",
+    detail: "Show up when GlucoXP nudges you.",
     reward: "Streak +1",
   },
 ]
@@ -195,7 +195,7 @@ export default function Auth() {
     setInvalid(null)
     setMessage({
       tone: "info",
-      text: "Password reset isn't connected yet. Sign in with your Rally password.",
+      text: "Password reset isn't connected yet. Sign in with your GlucoXP password.",
     })
   }
 
@@ -205,7 +205,7 @@ export default function Auth() {
     const trimmedName = name.trim()
 
     if (mode === "signup" && trimmedName.length < 2) {
-      fail("name", "Add the name you want Rally to use.")
+      fail("name", "Add the name you want GlucoXP to use.")
       return
     }
     if (!isEmail(trimmedEmail)) {
@@ -268,16 +268,22 @@ export default function Auth() {
         <Dashboard
           token={session.token}
           name={session.name}
+          email={session.email}
           theme={theme}
           onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
           onSignOut={signOut}
+          onUpdateName={(displayName) => {
+            const next = { ...session, name: displayName }
+            persist(KEYS.session, JSON.stringify(next))
+            setSession(next)
+          }}
         />
       ) : (
       <main className="auth-layout">
         <header className="narrow-logo">
           <Mark />
         </header>
-        <section className="brand" aria-label="About Rally">
+        <section className="brand" aria-label="About GlucoXP">
           <Mark />
           <p className="brand-title">Show up. Stack the days.</p>
           <p className="brand-lead">
@@ -446,7 +452,7 @@ function Mark() {
           />
         </svg>
       </span>
-      Rally
+      GlucoXP
     </p>
   )
 }

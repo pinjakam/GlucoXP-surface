@@ -11,14 +11,14 @@
     />
     <script>
       try {
-        var theme = localStorage.getItem("rally-theme")
+        var theme = localStorage.getItem("glucoxp-theme")
         if (theme !== "dark" && theme !== "light") {
           theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
         }
         document.documentElement.dataset.theme = theme
       } catch (e) {}
     </script>
-    <title>Rally</title>
+    <title>GlucoXP</title>
   </head>
   <body>
     <div id="root"></div>
