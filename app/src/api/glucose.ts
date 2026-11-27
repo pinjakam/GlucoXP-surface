@@ -35,3 +35,10 @@ export function listReadings(token: string): Promise<{ readings: GlucoseReading[
     headers: bearer(token),
   })
 }
+
+export function deleteReading(token: string, id: string): Promise<void> {
+  return apiRequest<void>(GLUCOSE_BASE, `/readings/${id}`, {
+    method: "DELETE",
+    headers: bearer(token),
+  })
+}

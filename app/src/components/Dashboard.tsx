@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react"
-import { createReading, listReadings, type GlucoseReading, type GlucoseUnit } from "../api/glucose"
+import {
+  createReading,
+  deleteReading,
+  listReadings,
+  type GlucoseReading,
+  type GlucoseUnit,
+} from "../api/glucose"
 import { fetchStreak, fetchSummary, type GlucoseSummary } from "../api/stats"
 import "./Dashboard.css"
 
@@ -91,6 +97,10 @@ export default function Dashboard({
   const [profileOk, setProfileOk] = useState<string | null>(null)
   const [profileError, setProfileError] = useState<string | null>(null)
 
+  const [pendingDelete, setPendingDelete] = useState<GlucoseReading | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [historyError, setHistoryError] = useState<string | null>(null)
+
   useEffect(() => {
     setProfileName(name)
   }, [name])
@@ -127,6 +137,36 @@ export default function Dashboard({
       cancelled = true
     }
   }, [onSignOut, refresh])
+
+  useEffect(() => {
+    if (!pendingDelete) return
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape" && !deleting) setPendingDelete(null)
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [deleting, pendingDelete])
+
+  async function confirmDelete() {
+    if (!pendingDelete) return
+    setDeleting(true)
+    setHistoryError(null)
+    try {
+      await deleteReading(token, pendingDelete.id)
+      setPendingDelete(null)
+      await refresh()
+    } catch (error) {
+      const status = error instanceof Error ? error.name : ""
+      if (status === "401") {
+        onSignOut()
+        return
+      }
+      setHistoryError(error instanceof Error ? error.message : "Couldn't delete that reading.")
+      setPendingDelete(null)
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -389,6 +429,11 @@ export default function Dashboard({
         <section className="auth-card dash-card dash-page" aria-label="Glucose history">
           <h1>History</h1>
           <p className="lede">Newest first. Every reading is +{XP_PER_READING} XP.</p>
+          {historyError ? (
+            <p className="form-message is-error" role="alert">
+              {historyError}
+            </p>
+          ) : null}
           {loading ? <p className="hint">Loading readings…</p> : null}
           {!loading && readings.length === 0 ? (
             <p className="hint">No readings yet. Log the first one from Home to open your streak.</p>
@@ -397,8 +442,19 @@ export default function Dashboard({
               {readings.map((reading) => (
                 <li key={reading.id}>
                   <span>
-                    <strong>
+                    <strong className="history-value">
                       {reading.value} {unitLabel(reading.unit)}
+                      <button
+                        type="button"
+                        className="history-delete"
+                        aria-label={`Delete ${reading.value} ${unitLabel(reading.unit)} reading`}
+                        onClick={() => {
+                          setHistoryError(null)
+                          setPendingDelete(reading)
+                        }}
+                      >
+                        <TrashIcon />
+                      </button>
                     </strong>
                     <small>{formatWhen(reading.measuredAt)}</small>
                     {reading.note ? <small>{reading.note}</small> : null}
@@ -408,6 +464,39 @@ export default function Dashboard({
             </ul>
           )}
         </section>
+      ) : null}
+
+      {pendingDelete ? (
+        <div
+          className="confirm-scrim"
+          role="presentation"
+          onClick={() => {
+            if (!deleting) setPendingDelete(null)
+          }}
+        >
+          <div
+            className="auth-card confirm-dialog"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby={`${uid}-delete-title`}
+            aria-describedby={`${uid}-delete-copy`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id={`${uid}-delete-title`}>Delete this reading?</h2>
+            <p id={`${uid}-delete-copy`} className="lede">
+              {pendingDelete.value} {unitLabel(pendingDelete.unit)} from {formatWhen(pendingDelete.measuredAt)}. This
+              also removes the +{XP_PER_READING} XP.
+            </p>
+            <div className="confirm-actions">
+              <button type="button" className="secondary" disabled={deleting} onClick={() => setPendingDelete(null)}>
+                Cancel
+              </button>
+              <button type="button" className="submit confirm-delete" disabled={deleting} onClick={() => void confirmDelete()}>
+                {deleting ? "Deleting…" : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
 
       {page === "profile" ? (
@@ -472,6 +561,22 @@ function SunIcon() {
         strokeWidth="1.8"
         strokeLinecap="round"
       />
+    </svg>
+  )
+}
+
+function TrashIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+      <path
+        d="M5 7h14M10 7V5h4v2M8 7v12a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M10 11v6M14 11v6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   )
 }

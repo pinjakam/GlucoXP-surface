@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { HttpError } from "../lib/httpError";
 import { requireAuth } from "../middleware/requireAuth";
-import { createReading, listReadings } from "../services/readingService";
+import { createReading, deleteReading, listReadings } from "../services/readingService";
 
 export const readingsRouter = Router();
 
@@ -53,6 +53,19 @@ readingsRouter.get("/readings", requireAuth, async (req, res, next) => {
       offset: query.offset,
     });
     res.json(result);
+  } catch (error) {
+    next(error);
+  }
+});
+
+readingsRouter.delete("/readings/:id", requireAuth, async (req, res, next) => {
+  try {
+    if (!req.user) {
+      throw new HttpError(401, "unauthenticated", "Missing bearer token.");
+    }
+    const id = z.uuid({ message: "Reading id must be a UUID." }).parse(req.params.id);
+    await deleteReading(req.user.id, id);
+    res.status(204).end();
   } catch (error) {
     next(error);
   }

@@ -1,4 +1,5 @@
 import { prisma } from "../db";
+import { HttpError } from "../lib/httpError";
 
 const UNITS = ["mmol_l", "mg_dl"] as const;
 export type GlucoseUnit = (typeof UNITS)[number];
@@ -74,4 +75,13 @@ export async function listReadings(input: {
   });
 
   return { readings: rows.map(toPublic) };
+}
+
+export async function deleteReading(userId: string, id: string): Promise<void> {
+  const result = await prisma.glucoseReading.deleteMany({
+    where: { id, userId },
+  });
+  if (result.count === 0) {
+    throw new HttpError(404, "not_found", "Reading not found.");
+  }
 }

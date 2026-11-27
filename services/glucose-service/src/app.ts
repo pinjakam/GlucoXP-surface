@@ -14,7 +14,7 @@ export function createApp() {
   app.use(
     cors({
       origin: config.frontendOrigins,
-      methods: ["GET", "POST", "OPTIONS"],
+      methods: ["GET", "POST", "DELETE", "OPTIONS"],
       allowedHeaders: ["Content-Type", "Authorization"],
     }),
   );
