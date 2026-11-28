@@ -1,5 +1,6 @@
 node_modules/
-dist/
+# Service compile output. The published Vite bundle in app/dist stays tracked.
+services/**/dist/
 .DS_Store
 *.log
 
