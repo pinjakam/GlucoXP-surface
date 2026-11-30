@@ -19,3 +19,28 @@ model GlucoseReading {
   @@index([userId, measuredAt(sort: Desc)])
   @@map("glucose_readings")
 }
+
+model CarbEntry {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  carbsGrams  Decimal  @map("carbs_grams") @db.Decimal(6, 2)
+  mealType    String   @map("meal_type")
+  description String?
+  eatenAt     DateTime @map("eaten_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([userId, eatenAt(sort: Desc)])
+  @@map("carb_entries")
+}
+
+model InsulinSettings {
+  userId             String   @id @map("user_id") @db.Uuid
+  icrGramsPerUnit    Decimal? @map("icr_grams_per_unit") @db.Decimal(6, 2)
+  isfMmolPerUnit     Decimal? @map("isf_mmol_per_unit") @db.Decimal(6, 2)
+  targetGlucoseMmol  Decimal? @map("target_glucose_mmol") @db.Decimal(6, 2)
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@map("insulin_settings")
+}

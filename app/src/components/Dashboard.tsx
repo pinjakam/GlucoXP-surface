@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react"
+import { listCarbEntries, type CarbEntry } from "../api/carbs"
 import {
   createReading,
   deleteReading,
@@ -7,13 +8,16 @@ import {
   type GlucoseUnit,
 } from "../api/glucose"
 import { fetchStreak, fetchSummary, type GlucoseSummary } from "../api/stats"
+import CarbsInsulin from "./CarbsInsulin"
+import GlucoseChart from "./GlucoseChart"
+import InsulinSettingsForm from "./InsulinSettingsForm"
 import "./Dashboard.css"
 
 const XP_PER_READING = 25
 const XP_PER_LEVEL = 500
 
 type Theme = "light" | "dark"
-type Page = "home" | "history" | "profile"
+type Page = "home" | "history" | "carbs" | "profile"
 
 type Props = {
   token: string
@@ -80,6 +84,7 @@ export default function Dashboard({
   const uid = useId()
   const [page, setPage] = useState<Page>("home")
   const [readings, setReadings] = useState<GlucoseReading[]>([])
+  const [carbEntries, setCarbEntries] = useState<CarbEntry[]>([])
   const [summary, setSummary] = useState<GlucoseSummary | null>(null)
   const [streakDays, setStreakDays] = useState<number | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -96,6 +101,7 @@ export default function Dashboard({
   const [profileName, setProfileName] = useState(name)
   const [profileOk, setProfileOk] = useState<string | null>(null)
   const [profileError, setProfileError] = useState<string | null>(null)
+  const [openInsulinSettings, setOpenInsulinSettings] = useState(false)
 
   const [pendingDelete, setPendingDelete] = useState<GlucoseReading | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -107,14 +113,16 @@ export default function Dashboard({
 
   const refresh = useCallback(async () => {
     setLoadError(null)
-    const [history, stats, streak] = await Promise.all([
+    const [history, stats, streak, carbs] = await Promise.all([
       listReadings(token),
       fetchSummary(token),
       fetchStreak(token),
+      listCarbEntries(token),
     ])
     setReadings(history.readings)
     setSummary(stats)
     setStreakDays(streak.streakDays)
+    setCarbEntries(carbs.entries)
   }, [token])
 
   useEffect(() => {
@@ -224,9 +232,10 @@ export default function Dashboard({
   }
 
   const dark = theme === "dark"
-  const { totalXp, level, xpInLevel } = xpFromReadings(summary?.count ?? readings.length)
+  const { totalXp, level, xpInLevel } = xpFromReadings((summary?.count ?? readings.length) + carbEntries.length)
   const xpPercent = (xpInLevel / XP_PER_LEVEL) * 100
   const todayCount = readings.filter((reading) => localDayKey(reading.measuredAt) === todayKey()).length
+  const todayMeals = carbEntries.filter((entry) => localDayKey(entry.eatenAt) === todayKey()).length
   const goals = [
     {
       id: "log-one",
@@ -239,6 +248,12 @@ export default function Dashboard({
       label: "Hit three checks today",
       detail: `${Math.min(todayCount, 3)} / 3`,
       done: todayCount >= 3,
+    },
+    {
+      id: "log-meal",
+      label: "Log a meal today",
+      detail: `${Math.min(todayMeals, 1)} / 1`,
+      done: todayMeals >= 1,
     },
     {
       id: "streak",
@@ -279,8 +294,18 @@ export default function Dashboard({
             </button>
             <button
               type="button"
+              aria-current={page === "carbs" ? "page" : undefined}
+              onClick={() => setPage("carbs")}
+            >
+              Carbs & Insulin
+            </button>
+            <button
+              type="button"
               aria-current={page === "profile" ? "page" : undefined}
-              onClick={() => setPage("profile")}
+              onClick={() => {
+                setOpenInsulinSettings(false)
+                setPage("profile")
+              }}
             >
               Edit profile
             </button>
@@ -330,7 +355,7 @@ export default function Dashboard({
             >
               <div className="xp-fill" style={{ width: loading ? "0%" : `${xpPercent}%` }} />
             </div>
-            <p className="hint">Every reading is +{XP_PER_READING} XP. The bar resets every {XP_PER_LEVEL} points.</p>
+            <p className="hint">Every glucose reading or meal log is +{XP_PER_READING} XP. The bar resets every {XP_PER_LEVEL} points.</p>
           </section>
 
           <section className="stat-grid" aria-label="Glucose statistics">
@@ -425,6 +450,21 @@ export default function Dashboard({
         </>
       ) : null}
 
+      {page === "carbs" ? (
+        <CarbsInsulin
+          token={token}
+          readings={readings}
+          entries={carbEntries}
+          loading={loading}
+          onSignOut={onSignOut}
+          onChanged={refresh}
+          onOpenProfile={() => {
+            setOpenInsulinSettings(true)
+            setPage("profile")
+          }}
+        />
+      ) : null}
+
       {page === "history" ? (
         <section className="auth-card dash-card dash-page" aria-label="Glucose history">
           <h1>History</h1>
@@ -438,30 +478,33 @@ export default function Dashboard({
           {!loading && readings.length === 0 ? (
             <p className="hint">No readings yet. Log the first one from Home to open your streak.</p>
           ) : (
-            <ul className="history">
-              {readings.map((reading) => (
-                <li key={reading.id}>
-                  <span>
-                    <strong className="history-value">
-                      {reading.value} {unitLabel(reading.unit)}
-                      <button
-                        type="button"
-                        className="history-delete"
-                        aria-label={`Delete ${reading.value} ${unitLabel(reading.unit)} reading`}
-                        onClick={() => {
-                          setHistoryError(null)
-                          setPendingDelete(reading)
-                        }}
-                      >
-                        <TrashIcon />
-                      </button>
-                    </strong>
-                    <small>{formatWhen(reading.measuredAt)}</small>
-                    {reading.note ? <small>{reading.note}</small> : null}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <div className="history-layout">
+              <ul className="history">
+                {readings.map((reading) => (
+                  <li key={reading.id}>
+                    <span>
+                      <strong className="history-value">
+                        {reading.value} {unitLabel(reading.unit)}
+                        <button
+                          type="button"
+                          className="history-delete"
+                          aria-label={`Delete ${reading.value} ${unitLabel(reading.unit)} reading`}
+                          onClick={() => {
+                            setHistoryError(null)
+                            setPendingDelete(reading)
+                          }}
+                        >
+                          <TrashIcon />
+                        </button>
+                      </strong>
+                      <small>{formatWhen(reading.measuredAt)}</small>
+                      {reading.note ? <small>{reading.note}</small> : null}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <GlucoseChart readings={readings} />
+            </div>
           )}
         </section>
       ) : null}
@@ -500,37 +543,40 @@ export default function Dashboard({
       ) : null}
 
       {page === "profile" ? (
-        <section className="auth-card dash-card dash-page dash-profile" aria-label="Edit profile">
-          <h1>Edit profile</h1>
-          <p className="lede">Name shows on the dashboard. Email comes from your account.</p>
-          <form className="auth-form" noValidate onSubmit={onSaveProfile}>
-            <div className="field">
-              <label htmlFor={`${uid}-profile-name`}>Display name</label>
-              <input
-                id={`${uid}-profile-name`}
-                name="displayName"
-                type="text"
-                autoComplete="name"
-                value={profileName}
-                onChange={(event) => {
-                  setProfileName(event.target.value)
-                  setProfileOk(null)
-                }}
-                required
-              />
-            </div>
-            <div className="field">
-              <label htmlFor={`${uid}-profile-email`}>Email</label>
-              <input id={`${uid}-profile-email`} type="email" value={email} readOnly />
-            </div>
-            <p className={profileError ? "form-message is-error" : profileOk ? "form-message is-success" : "form-message"} role="status">
-              {profileError ?? profileOk ?? ""}
-            </p>
-            <button className="submit" type="submit">
-              Save name
-            </button>
-          </form>
-        </section>
+        <div className="profile-layout">
+          <section className="auth-card dash-card dash-page dash-profile" aria-label="Edit profile">
+            <h1>Edit profile</h1>
+            <p className="lede">Name shows on the dashboard. Email comes from your account.</p>
+            <form className="auth-form" noValidate onSubmit={onSaveProfile}>
+              <div className="field">
+                <label htmlFor={`${uid}-profile-name`}>Display name</label>
+                <input
+                  id={`${uid}-profile-name`}
+                  name="displayName"
+                  type="text"
+                  autoComplete="name"
+                  value={profileName}
+                  onChange={(event) => {
+                    setProfileName(event.target.value)
+                    setProfileOk(null)
+                  }}
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor={`${uid}-profile-email`}>Email</label>
+                <input id={`${uid}-profile-email`} type="email" value={email} readOnly />
+              </div>
+              <p className={profileError ? "form-message is-error" : profileOk ? "form-message is-success" : "form-message"} role="status">
+                {profileError ?? profileOk ?? ""}
+              </p>
+              <button className="submit" type="submit">
+                Save name
+              </button>
+            </form>
+          </section>
+          <InsulinSettingsForm token={token} onSignOut={onSignOut} scrollIntoView={openInsulinSettings} />
+        </div>
       ) : null}
     </div>
   )
