@@ -9,6 +9,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 16px;
   margin-bottom: 28px;
 }
@@ -30,6 +31,7 @@
 .dash-nav {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 2px;
 }
 
@@ -87,7 +89,14 @@
 }
 
 .dash-profile {
-  max-width: 480px;
+  min-width: 0;
+}
+
+.profile-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(300px, 1.15fr);
+  gap: 20px;
+  align-items: start;
 }
 
 .xp-card {
@@ -264,13 +273,103 @@
   font: inherit;
 }
 
+.history-layout {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 24px;
+}
+
 .history {
   display: flex;
+  flex: 1 1 42%;
+  min-width: 0;
   flex-direction: column;
   gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.history-chart {
+  flex: 1.15 1 52%;
+  min-width: 0;
+  position: sticky;
+  top: 16px;
+  margin: 0;
+  padding: 14px 16px 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--card) 78%, transparent);
+}
+
+.history-chart figcaption {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.history-chart figcaption small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.history-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chart-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.chart-axis {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.chart-value {
+  fill: var(--ink);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.chart-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chart-dot {
+  fill: var(--card);
+  stroke: var(--accent);
+  stroke-width: 2.2;
+  cursor: pointer;
+  outline: none;
+}
+
+.chart-dot.is-active,
+.chart-dot:focus-visible {
+  fill: var(--accent);
+}
+
+.chart-tooltip rect {
+  fill: var(--ink);
+}
+
+.chart-tooltip text {
+  fill: var(--card);
+  font-size: 12px;
+  font-weight: 650;
 }
 
 .history li {
@@ -361,8 +460,25 @@
   }
 
   .stat-grid,
-  .dash-panels {
+  .dash-panels,
+  .profile-layout {
     grid-template-columns: 1fr;
+  }
+
+  .history-layout {
+    flex-direction: column;
+  }
+
+  .history,
+  .history-chart {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .history-chart {
+    order: -1;
+    position: static;
   }
 
   .dash-bar {
