@@ -47,3 +47,8 @@ npm run dev
 ```
 
 Open **http://localhost:5173**. Stop the app with `Ctrl+C`. Stop the backend with `docker compose down` from the project root.
+
+## Dev (always after a new branch merge):
+
+- git checkout main
+- git pull origin main
