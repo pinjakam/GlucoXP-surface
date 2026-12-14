@@ -16,7 +16,7 @@ html.intro-lock body {
   pointer-events: auto;
   user-select: none;
   background: transparent;
-  animation: exitIntro 0.8s ease-in forwards 3.85s;
+  animation: exitIntro 0.8s ease-in forwards 4.65s;
   background:
       radial-gradient(900px 480px at -8% -10%, rgba(15, 118, 110, 0.28), transparent 58%),
       radial-gradient(680px 420px at 108% 108%, rgba(232, 122, 74, 0.12), transparent 55%),
@@ -24,9 +24,26 @@ html.intro-lock body {
 }
 
 
+.intro-avatar {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  z-index: 1;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.72);
+  animation:
+    revealBlob 1s cubic-bezier(0.22, 1, 0.36, 1) forwards 0s,
+    exitAvatar 0.55s ease-in forwards 2.7s;
+}
+
+.sugar-blob-intro {
+  width: clamp(118px, 23vh, 178px);
+  height: clamp(118px, 23vh, 178px);
+}
+
 .intro-mark {
   position: absolute;
-  top: 42%;
+  top: 58%;
   left: 50%;
   display: flex;
   align-items: center;
@@ -37,7 +54,7 @@ html.intro-lock body {
   font-weight: 700;
   letter-spacing: -0.03em;
   transform: translate(-50%, -50%) scale(2.2);
-  animation: exitMark 0.55s ease-in forwards 3.15s;
+  animation: exitMark 0.55s ease-in forwards 3.95s;
 }
 
 .intro-glow {
@@ -52,7 +69,7 @@ html.intro-lock body {
   opacity: 0;
   transform: translate(-50%, -50%);
   pointer-events: none;
-  animation: glowIn 1.3s ease-out forwards 0.1s;
+  animation: glowIn 1.3s ease-out forwards 0.9s;
 }
 
 .intro-mark-icon {
@@ -69,7 +86,7 @@ html.intro-lock body {
   border-radius: 10px;
   color: #fff;
   opacity: 0;
-  animation: borderBody 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards 0.12s;
+  animation: borderBody 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards 0.92s;
 }
 
 .intro-mark-icon::after {
@@ -79,7 +96,7 @@ html.intro-lock body {
   border: .5px solid rgba(91, 255, 228, 0.34);
   border-radius: 16px;
   opacity: 0;
-  animation: ringPulse 0.9s ease-out forwards 1s;
+  animation: ringPulse 0.9s ease-out forwards 1.8s;
 }
 
 .intro-brand {
@@ -94,9 +111,11 @@ html.intro-lock body {
 .letter5,
 .letter6,
 .letter7 {
+  opacity: 0;
   animation-name: revealLetter;
   animation-timing-function: ease-in;
-  animation-fill-mode: forwards;
+  animation-fill-mode: both;
+  animation-delay: 0.8s;
   font-weight: 700;
 }
 
@@ -141,17 +160,17 @@ html.intro-lock body {
 
 .line-left {
   height: 10px;
-  animation: lineSpring 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards 1.12s;
+  animation: lineSpring 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards 1.92s;
 }
 
 .line-center {
   height: 15px;
-  animation: lineSpring 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards 1.28s;
+  animation: lineSpring 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards 2.08s;
 }
 
 .line-right {
   height: 12px;
-  animation: lineSpring 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards 1.44s;
+  animation: lineSpring 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards 2.24s;
 }
 
 @keyframes revealBrand {
@@ -242,6 +261,25 @@ html.intro-lock body {
   }
 }
 
+@keyframes revealBlob {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -42%) scale(0.82);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes exitAvatar {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -58%) scale(1.04);
+    visibility: hidden;
+  }
+}
+
 @keyframes exitIntro {
   from {
     opacity: 1;
@@ -274,10 +312,15 @@ html.intro-lock body {
   .line-left,
   .line-center,
   .line-right,
-  .intro-mark {
+  .intro-mark,
+  .intro-avatar {
     animation: none;
     opacity: 1;
     filter: none;
+  }
+
+  .intro-avatar {
+    transform: translate(-50%, -50%);
   }
 
   .intro-glow {

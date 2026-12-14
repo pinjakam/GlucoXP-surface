@@ -1,4 +1,5 @@
 import { apiRequest, bearer } from "./http"
+import { isPreviewToken, previewCreateReading, previewDeleteReading, previewListReadings } from "./preview"
 
 const GLUCOSE_BASE = "/api/glucose"
 
@@ -23,6 +24,7 @@ export function createReading(
     note?: string
   },
 ): Promise<{ reading: GlucoseReading }> {
+  if (isPreviewToken(token)) return previewCreateReading(input)
   return apiRequest<{ reading: GlucoseReading }>(GLUCOSE_BASE, "/readings", {
     method: "POST",
     headers: bearer(token),
@@ -31,12 +33,14 @@ export function createReading(
 }
 
 export function listReadings(token: string): Promise<{ readings: GlucoseReading[] }> {
+  if (isPreviewToken(token)) return previewListReadings()
   return apiRequest<{ readings: GlucoseReading[] }>(GLUCOSE_BASE, "/readings?limit=200", {
     headers: bearer(token),
   })
 }
 
 export function deleteReading(token: string, id: string): Promise<void> {
+  if (isPreviewToken(token)) return previewDeleteReading(id)
   return apiRequest<void>(GLUCOSE_BASE, `/readings/${id}`, {
     method: "DELETE",
     headers: bearer(token),

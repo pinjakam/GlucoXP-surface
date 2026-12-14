@@ -1,4 +1,11 @@
 import { apiRequest, bearer } from "./http"
+import {
+  isPreviewToken,
+  previewCreateCarbEntry,
+  previewDeleteCarbEntry,
+  previewListCarbEntries,
+  previewUpdateCarbEntry,
+} from "./preview"
 
 const GLUCOSE_BASE = "/api/glucose"
 
@@ -17,6 +24,7 @@ export type CarbEntry = {
 }
 
 export function listCarbEntries(token: string): Promise<{ entries: CarbEntry[] }> {
+  if (isPreviewToken(token)) return previewListCarbEntries()
   return apiRequest<{ entries: CarbEntry[] }>(GLUCOSE_BASE, "/carbs?limit=200", {
     headers: bearer(token),
   })
@@ -31,6 +39,7 @@ export function createCarbEntry(
     description?: string
   },
 ): Promise<{ entry: CarbEntry }> {
+  if (isPreviewToken(token)) return previewCreateCarbEntry(input)
   return apiRequest<{ entry: CarbEntry }>(GLUCOSE_BASE, "/carbs", {
     method: "POST",
     headers: bearer(token),
@@ -48,6 +57,7 @@ export function updateCarbEntry(
     description?: string
   },
 ): Promise<{ entry: CarbEntry }> {
+  if (isPreviewToken(token)) return previewUpdateCarbEntry(id, input)
   return apiRequest<{ entry: CarbEntry }>(GLUCOSE_BASE, `/carbs/${id}`, {
     method: "PUT",
     headers: bearer(token),
@@ -56,6 +66,7 @@ export function updateCarbEntry(
 }
 
 export function deleteCarbEntry(token: string, id: string): Promise<void> {
+  if (isPreviewToken(token)) return previewDeleteCarbEntry(id)
   return apiRequest<void>(GLUCOSE_BASE, `/carbs/${id}`, {
     method: "DELETE",
     headers: bearer(token),

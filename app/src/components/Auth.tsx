@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react"
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react"
 import { fetchCurrentUser, loginAccount, registerAccount } from "../api/auth"
+import { isPreviewToken, PREVIEW_TOKEN, resetPreviewStore } from "../api/preview"
+import SugarBlob from "../characters/SugarBlob"
+import { gsap, prefersReducedMotion, useGSAP } from "../lib/motion"
 import "./Auth.css"
 import Dashboard from "./Dashboard.tsx"
 
@@ -80,7 +83,8 @@ function readSession(): Session | null {
     if (
       typeof session.token !== "string" ||
       typeof session.name !== "string" ||
-      typeof session.email !== "string"
+      typeof session.email !== "string" ||
+      isPreviewToken(session.token)
     ) {
       return null
     }
@@ -104,7 +108,14 @@ export default function Auth() {
 
   const [theme, setTheme] = useState<Theme>(readTheme)
   const [mode, setMode] = useState<Mode>("login")
+  const [panel, setPanel] = useState<Mode>("login")
   const [session, setSession] = useState<Session | null>(readSession)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const switchRef = useRef<HTMLDivElement>(null)
+  const pillRef = useRef<HTMLSpanElement>(null)
+  const incoming = useRef<{ from: number; direction: number } | null>(null)
+  const modeGen = useRef(0)
+  const pillAnimate = useRef(false)
   const [name, setName] = useState("")
   const [email, setEmail] = useState(readRememberedEmail)
   const [password, setPassword] = useState("")
@@ -144,10 +155,114 @@ export default function Auth() {
     }
   }, [])
 
+  useGSAP(() => {
+    if (session) return
+    const root = switchRef.current
+    const pill = pillRef.current
+    if (!root || !pill) return
+    const selected = root.querySelector<HTMLButtonElement>(`[data-mode="${mode}"]`)
+    if (!selected) return
+    const rootBox = root.getBoundingClientRect()
+    const box = selected.getBoundingClientRect()
+    gsap.to(pill, {
+      x: box.left - rootBox.left,
+      y: box.top - rootBox.top,
+      width: box.width,
+      height: box.height,
+      duration: pillAnimate.current && !prefersReducedMotion() ? 0.42 : 0,
+      ease: "power3.out",
+      overwrite: "auto",
+    })
+    const onResize = () => {
+      const nextRoot = switchRef.current
+      const nextPill = pillRef.current
+      const nextSelected = nextRoot?.querySelector<HTMLButtonElement>(`[data-mode="${mode}"]`)
+      if (!nextRoot || !nextPill || !nextSelected) return
+      const nextRootBox = nextRoot.getBoundingClientRect()
+      const nextBox = nextSelected.getBoundingClientRect()
+      gsap.set(nextPill, {
+        x: nextBox.left - nextRootBox.left,
+        y: nextBox.top - nextRootBox.top,
+        width: nextBox.width,
+        height: nextBox.height,
+      })
+    }
+    window.addEventListener("resize", onResize)
+    return () => window.removeEventListener("resize", onResize)
+  }, { dependencies: [mode, session] })
+
+  useGSAP(() => {
+    const shell = stageRef.current
+    const spec = incoming.current
+    if (!shell || !spec) return
+    shell.style.height = "auto"
+    const to = shell.offsetHeight
+    gsap.fromTo(
+      shell,
+      { height: spec.from, opacity: 0, y: 14 * spec.direction },
+      {
+        height: to,
+        opacity: 1,
+        y: 0,
+        duration: 0.45,
+        ease: "power3.out",
+        overwrite: "auto",
+        onComplete: () => {
+          incoming.current = null
+          shell.classList.remove("is-animating")
+          gsap.set(shell, { clearProps: "height,transform,opacity" })
+        },
+      },
+    )
+  }, { dependencies: [panel] })
+
   function switchMode(next: Mode) {
-    setMode(next)
     setInvalid(null)
     setMessage(null)
+    if (next === mode) return
+    pillAnimate.current = true
+    setMode(next)
+    const shell = stageRef.current
+    if (!shell || prefersReducedMotion()) {
+      setPanel(next)
+      return
+    }
+    const id = ++modeGen.current
+    gsap.killTweensOf(shell)
+    if (next === panel) {
+      incoming.current = null
+      shell.classList.remove("is-animating")
+      gsap.to(shell, {
+        opacity: 1,
+        y: 0,
+        duration: 0.3,
+        ease: "power3.out",
+        overwrite: "auto",
+        onStart: () => {
+          shell.style.height = "auto"
+        },
+        onComplete: () => {
+          gsap.set(shell, { clearProps: "height,transform,opacity" })
+        },
+      })
+      return
+    }
+    const direction = next === "signup" ? 1 : -1
+    gsap.to(shell, {
+      opacity: 0,
+      y: -12 * direction,
+      duration: 0.16,
+      ease: "power2.in",
+      overwrite: "auto",
+      onComplete: () => {
+        if (id !== modeGen.current) return
+        const from = shell.offsetHeight
+        shell.style.height = `${from}px`
+        shell.classList.add("is-animating")
+        incoming.current = { from, direction }
+        setPanel(next)
+      },
+    })
   }
 
   function fail(field: Field, text: string) {
@@ -172,7 +287,21 @@ export default function Auth() {
     setSession(next)
   }
 
+  function startPreview() {
+    resetPreviewStore()
+    setPassword("")
+    setConfirm("")
+    setInvalid(null)
+    setMessage(null)
+    setSession({
+      token: PREVIEW_TOKEN,
+      name: "Guest",
+      email: "Not signed in",
+    })
+  }
+
   const signOut = useCallback(() => {
+    resetPreviewStore()
     try {
       localStorage.removeItem(KEYS.session)
     } catch {
@@ -184,6 +313,8 @@ export default function Auth() {
     setInvalid(null)
     setMessage(null)
     setMode("login")
+    setPanel("login")
+    pillAnimate.current = false
   }, [])
 
   function onForgot() {
@@ -204,7 +335,7 @@ export default function Auth() {
     const trimmedEmail = email.trim().toLowerCase()
     const trimmedName = name.trim()
 
-    if (mode === "signup" && trimmedName.length < 2) {
+    if (panel === "signup" && trimmedName.length < 2) {
       fail("name", "Add the name you want GlucoXP to use.")
       return
     }
@@ -217,7 +348,7 @@ export default function Auth() {
       return
     }
 
-    if (mode === "signup" && password !== confirm) {
+    if (panel === "signup" && password !== confirm) {
       fail("confirm", "Those passwords don't match.")
       return
     }
@@ -228,7 +359,7 @@ export default function Auth() {
 
     try {
       const result =
-        mode === "signup"
+        panel === "signup"
           ? await registerAccount({
               email: trimmedEmail,
               password,
@@ -269,17 +400,18 @@ export default function Auth() {
           token={session.token}
           name={session.name}
           email={session.email}
+          preview={isPreviewToken(session.token)}
           theme={theme}
           onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
           onSignOut={signOut}
           onUpdateName={(displayName) => {
             const next = { ...session, name: displayName }
-            persist(KEYS.session, JSON.stringify(next))
+            if (!isPreviewToken(session.token)) persist(KEYS.session, JSON.stringify(next))
             setSession(next)
           }}
         />
       ) : (
-      <main className="auth-layout">
+      <AuthLayout>
         <header className="narrow-logo">
           <Mark />
         </header>
@@ -305,10 +437,12 @@ export default function Auth() {
 
         <section className="auth-card" aria-label="Account">
           <div className="card-toolbar">
-              <div className="mode-switch" role="tablist" aria-label="Account action">
+              <div className="mode-switch" role="tablist" aria-label="Account action" ref={switchRef}>
+                <span className="mode-pill" ref={pillRef} aria-hidden="true" />
                 <button
                   type="button"
                   role="tab"
+                  data-mode="login"
                   aria-selected={mode === "login"}
                   onClick={() => switchMode("login")}
                 >
@@ -317,6 +451,7 @@ export default function Auth() {
                 <button
                   type="button"
                   role="tab"
+                  data-mode="signup"
                   aria-selected={mode === "signup"}
                   onClick={() => switchMode("signup")}
                 >
@@ -326,15 +461,16 @@ export default function Auth() {
             <ThemeToggle theme={theme} onToggle={() => setTheme(theme === "dark" ? "light" : "dark")} />
           </div>
 
+            <div className="mode-stage" ref={stageRef}>
             <form className="auth-form" noValidate onSubmit={onSubmit}>
-              <h1>{mode === "login" ? "Welcome back" : "Create your account"}</h1>
+              <h1>{panel === "login" ? "Welcome back" : "Create your account"}</h1>
               <p className="lede">
-                {mode === "login"
+                {panel === "login"
                   ? "Pick up your streak where you left it."
                   : "Make a profile. Your first glucose log is worth 25 XP."}
               </p>
 
-              {mode === "signup" ? (
+              {panel === "signup" ? (
                 <TextField
                   id={`${uid}-name`}
                   name="name"
@@ -373,7 +509,7 @@ export default function Auth() {
                 name="password"
                 label="Password"
                 value={password}
-                autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                autoComplete={panel === "signup" ? "new-password" : "current-password"}
                 invalid={invalid === "password"}
                 describedBy={messageId}
                 inputRef={passwordRef}
@@ -383,7 +519,7 @@ export default function Auth() {
                 }}
               />
 
-              {mode === "signup" ? (
+              {panel === "signup" ? (
                 <PasswordField
                   id={`${uid}-confirm`}
                   name="confirm"
@@ -400,7 +536,7 @@ export default function Auth() {
                 />
               ) : null}
 
-              {mode === "login" ? (
+              {panel === "login" ? (
                 <div className="form-row">
                   <label className="remember">
                     <input
@@ -428,32 +564,51 @@ export default function Auth() {
               </p>
 
               <button className="submit" type="submit" disabled={busy}>
-                {busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}
+                {busy ? "Please wait…" : panel === "login" ? "Sign in" : "Create account"}
               </button>
             </form>
+            </div>
+            <div className="preview-gate">
+              <p className="hint">Look around without an account. Nothing is saved, and the API stays unused.</p>
+              <button type="button" className="secondary" onClick={startPreview}>
+                Try the interface
+              </button>
+            </div>
         </section>
-      </main>
+      </AuthLayout>
       )}
     </div>
   )
 }
 
+function AuthLayout({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null)
+  useGSAP(() => {
+    const layout = ref.current
+    if (!layout || prefersReducedMotion()) return
+    gsap.from(layout.querySelectorAll(".narrow-logo, .brand, .auth-card"), {
+      opacity: 0,
+      y: 22,
+      duration: 0.55,
+      ease: "power3.out",
+      stagger: 0.07,
+      clearProps: "opacity,transform",
+    })
+  }, { scope: ref })
+
+  return (
+    <main ref={ref} className="auth-layout">
+      {children}
+    </main>
+  )
+}
+
 function Mark() {
   return (
-    <p className="mark">
-      <span className="mark-icon" aria-hidden="true">
-        <svg viewBox="0 0 32 32" width="20" height="20">
-          <path
-            d="M7 23V15M16 23V8M25 23V13"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="3"
-            strokeLinecap="round"
-          />
-        </svg>
-      </span>
+    <div className="mark">
+      <SugarBlob className="sugar-blob-auth" />
       GlucoXP
-    </p>
+    </div>
   )
 }
 

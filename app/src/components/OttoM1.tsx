@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react"
+import SugarBlob from "../characters/SugarBlob"
 import './OttoM1.css'
 
-const INTRO_MS = 4300
+const INTRO_MS = 5100
 const REDUCED_MS = 950
 
 
@@ -104,6 +105,9 @@ export default function OttoM1() {
 
   return (
     <section className="intro-body" role="presentation">
+      <div className="intro-avatar">
+        <SugarBlob className="sugar-blob-intro" />
+      </div>
       <IntroMark />
     </section>
   )

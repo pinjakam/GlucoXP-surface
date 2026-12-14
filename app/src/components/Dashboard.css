@@ -17,8 +17,8 @@
 .dash-home {
   display: inline-flex;
   align-items: center;
-  height: 42px;
-  gap: 8px;
+  height: 46px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -26,6 +26,11 @@
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+
+.sugar-blob-dash {
+  width: 42px;
+  height: 42px;
 }
 
 .dash-nav {
@@ -68,6 +73,19 @@
   margin-top: 0;
   height: 42px;
   padding: 0 16px;
+}
+
+.dash-stage {
+  min-width: 0;
+}
+
+.preview-banner {
+  margin: 0 0 22px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--card));
+  line-height: 1.45;
 }
 
 .dash-intro h1 {
@@ -487,5 +505,9 @@
     z-index: 5;
     padding: 12px 0;
     background: var(--bg);
+  }
+
+  .sugar-blob-dash {
+    display: none;
   }
 }

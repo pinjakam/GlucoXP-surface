@@ -9,6 +9,7 @@ import "./InsulinSettingsForm.css"
 
 type Props = {
   token: string
+  preview?: boolean
   onSignOut: () => void
   scrollIntoView?: boolean
 }
@@ -20,7 +21,7 @@ function parsePositive(raw: string): number | null {
   return value
 }
 
-export default function InsulinSettingsForm({ token, onSignOut, scrollIntoView = false }: Props) {
+export default function InsulinSettingsForm({ token, preview = false, onSignOut, scrollIntoView = false }: Props) {
   const uid = useId()
   const [settings, setSettings] = useState<InsulinSettings | null>(null)
   const [icr, setIcr] = useState("")
@@ -98,7 +99,7 @@ export default function InsulinSettingsForm({ token, onSignOut, scrollIntoView =
         targetGlucoseMmol: nextTarget,
       })
       applySettings(result.settings)
-      setOk("Settings saved for this account.")
+      setOk(preview ? "Settings kept for this visit only." : "Settings saved for this account.")
     } catch (caught) {
       if (caught instanceof Error && caught.name === "401") {
         onSignOut()
