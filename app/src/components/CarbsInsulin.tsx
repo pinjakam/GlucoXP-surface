@@ -10,6 +10,7 @@ import {
 import { getInsulinSettings, type InsulinSettings } from "../api/insulinSettings"
 import type { GlucoseReading } from "../api/glucose"
 import { estimateInsulin, glucoseToMmol } from "../lib/insulinEstimate"
+import ConfirmScrim from "./ConfirmScrim"
 import "./CarbsInsulin.css"
 
 const XP_PER_LOG = 25
@@ -511,10 +512,8 @@ export default function CarbsInsulin({ token, readings, entries, loading, onSign
       </section>
 
       {pendingDelete ? (
-        <div
-          className="confirm-scrim"
-          role="presentation"
-          onClick={() => {
+        <ConfirmScrim
+          onDismiss={() => {
             if (!deleting) setPendingDelete(null)
           }}
         >
@@ -540,7 +539,7 @@ export default function CarbsInsulin({ token, readings, entries, loading, onSign
               </button>
             </div>
           </div>
-        </div>
+        </ConfirmScrim>
       ) : null}
     </div>
   )

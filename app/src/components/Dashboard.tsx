@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react"
 import { listCarbEntries, type CarbEntry } from "../api/carbs"
 import {
   createReading,
@@ -8,21 +8,25 @@ import {
   type GlucoseUnit,
 } from "../api/glucose"
 import { fetchStreak, fetchSummary, type GlucoseSummary } from "../api/stats"
+import { gsap, prefersReducedMotion, useGSAP } from "../lib/motion"
 import CarbsInsulin from "./CarbsInsulin"
+import ConfirmScrim from "./ConfirmScrim"
 import GlucoseChart from "./GlucoseChart"
 import InsulinSettingsForm from "./InsulinSettingsForm"
 import "./Dashboard.css"
 
 const XP_PER_READING = 25
 const XP_PER_LEVEL = 500
+const PAGES = ["home", "history", "carbs", "profile"] as const
 
 type Theme = "light" | "dark"
-type Page = "home" | "history" | "carbs" | "profile"
+type Page = (typeof PAGES)[number]
 
 type Props = {
   token: string
   name: string
   email: string
+  preview?: boolean
   theme: Theme
   onToggleTheme: () => void
   onSignOut: () => void
@@ -76,12 +80,18 @@ export default function Dashboard({
   token,
   name,
   email,
+  preview = false,
   theme,
   onToggleTheme,
   onSignOut,
   onUpdateName,
 }: Props) {
   const uid = useId()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const pageDir = useRef(0)
+  const pageGen = useRef(0)
+  const targetPage = useRef<Page>("home")
   const [page, setPage] = useState<Page>("home")
   const [readings, setReadings] = useState<GlucoseReading[]>([])
   const [carbEntries, setCarbEntries] = useState<CarbEntry[]>([])
@@ -110,6 +120,65 @@ export default function Dashboard({
   useEffect(() => {
     setProfileName(name)
   }, [name])
+
+  useGSAP(() => {
+    const root = rootRef.current
+    if (!root || prefersReducedMotion()) return
+    gsap.from(root, {
+      opacity: 0,
+      y: 20,
+      duration: 0.45,
+      ease: "power3.out",
+      clearProps: "opacity,transform",
+    })
+  }, { scope: rootRef })
+
+  useGSAP(() => {
+    const shell = stageRef.current
+    if (!shell || pageDir.current === 0 || prefersReducedMotion()) return
+    const dir = pageDir.current
+    gsap.fromTo(
+      shell,
+      { opacity: 0, x: 28 * dir },
+      { opacity: 1, x: 0, duration: 0.4, ease: "power3.out", overwrite: "auto", clearProps: "transform,opacity" },
+    )
+  }, { dependencies: [page], scope: stageRef })
+
+  function openPage(next: Page) {
+    if (next === targetPage.current) return
+    targetPage.current = next
+    const shell = stageRef.current
+    if (!shell || prefersReducedMotion()) {
+      setPage(next)
+      return
+    }
+    const id = ++pageGen.current
+    gsap.killTweensOf(shell)
+    if (next === page) {
+      gsap.to(shell, {
+        opacity: 1,
+        x: 0,
+        duration: 0.28,
+        ease: "power3.out",
+        overwrite: "auto",
+        clearProps: "transform,opacity",
+      })
+      return
+    }
+    const dir = PAGES.indexOf(next) >= PAGES.indexOf(page) ? 1 : -1
+    pageDir.current = dir
+    gsap.to(shell, {
+      opacity: 0,
+      x: -18 * dir,
+      duration: 0.16,
+      ease: "power2.in",
+      overwrite: "auto",
+      onComplete: () => {
+        if (id !== pageGen.current) return
+        setPage(next)
+      },
+    })
+  }
 
   const refresh = useCallback(async () => {
     setLoadError(null)
@@ -228,7 +297,7 @@ export default function Dashboard({
     }
     onUpdateName(next)
     setProfileError(null)
-    setProfileOk("Display name updated on this device.")
+    setProfileOk(preview ? "Name kept for this visit only." : "Display name updated on this device.")
   }
 
   const dark = theme === "dark"
@@ -264,38 +333,27 @@ export default function Dashboard({
   ]
 
   return (
-    <div className="dash">
+    <div className="dash" ref={rootRef}>
       <header className="dash-bar">
-        <button type="button" className="mark dash-home" onClick={() => setPage("home")}>
-          <span className="mark-icon" aria-hidden="true">
-            <svg viewBox="0 0 32 32" width="20" height="20">
-              <path
-                d="M7 23V15M16 23V8M25 23V13"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="3"
-                strokeLinecap="round"
-              />
-            </svg>
-          </span>
+        <button type="button" className="mark dash-home" onClick={() => openPage("home")}>
           GlucoXP
         </button>
         <div className="dash-actions">
           <nav className="dash-nav" aria-label="App">
-            <button type="button" aria-current={page === "home" ? "page" : undefined} onClick={() => setPage("home")}>
+            <button type="button" aria-current={page === "home" ? "page" : undefined} onClick={() => openPage("home")}>
               Home
             </button>
             <button
               type="button"
               aria-current={page === "history" ? "page" : undefined}
-              onClick={() => setPage("history")}
+              onClick={() => openPage("history")}
             >
               History
             </button>
             <button
               type="button"
               aria-current={page === "carbs" ? "page" : undefined}
-              onClick={() => setPage("carbs")}
+              onClick={() => openPage("carbs")}
             >
               Carbs & Insulin
             </button>
@@ -304,7 +362,7 @@ export default function Dashboard({
               aria-current={page === "profile" ? "page" : undefined}
               onClick={() => {
                 setOpenInsulinSettings(false)
-                setPage("profile")
+                openPage("profile")
               }}
             >
               Edit profile
@@ -319,10 +377,17 @@ export default function Dashboard({
             {dark ? <SunIcon /> : <MoonIcon />}
           </button>
           <button type="button" className="secondary dash-signout" onClick={onSignOut}>
-            Sign out
+            {preview ? "Leave preview" : "Sign out"}
           </button>
         </div>
       </header>
+
+      {preview ? (
+        <p className="preview-banner" role="status">
+          Preview. Logs, meals, and settings stay in this browser tab until you refresh or leave. Nothing is saved to
+          an account.
+        </p>
+      ) : null}
 
       {loadError ? (
         <p className="form-message is-error" role="alert">
@@ -330,6 +395,7 @@ export default function Dashboard({
         </p>
       ) : null}
 
+      <div className="dash-stage" ref={stageRef}>
       {page === "home" ? (
         <>
           <div className="dash-intro">
@@ -460,7 +526,7 @@ export default function Dashboard({
           onChanged={refresh}
           onOpenProfile={() => {
             setOpenInsulinSettings(true)
-            setPage("profile")
+            openPage("profile")
           }}
         />
       ) : null}
@@ -509,11 +575,56 @@ export default function Dashboard({
         </section>
       ) : null}
 
+      {page === "profile" ? (
+        <div className="profile-layout">
+          <section className="auth-card dash-card dash-page dash-profile" aria-label="Edit profile">
+            <h1>Edit profile</h1>
+            <p className="lede">
+              {preview
+                ? "The name only changes for this visit. There is no account behind this preview."
+                : "Name shows on the dashboard. Email comes from your account."}
+            </p>
+            <form className="auth-form" noValidate onSubmit={onSaveProfile}>
+              <div className="field">
+                <label htmlFor={`${uid}-profile-name`}>Display name</label>
+                <input
+                  id={`${uid}-profile-name`}
+                  name="displayName"
+                  type="text"
+                  autoComplete="name"
+                  value={profileName}
+                  onChange={(event) => {
+                    setProfileName(event.target.value)
+                    setProfileOk(null)
+                  }}
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor={`${uid}-profile-email`}>{preview ? "Account" : "Email"}</label>
+                <input id={`${uid}-profile-email`} type={preview ? "text" : "email"} value={email} readOnly />
+              </div>
+              <p className={profileError ? "form-message is-error" : profileOk ? "form-message is-success" : "form-message"} role="status">
+                {profileError ?? profileOk ?? ""}
+              </p>
+              <button className="submit" type="submit">
+                Save name
+              </button>
+            </form>
+          </section>
+          <InsulinSettingsForm
+            token={token}
+            preview={preview}
+            onSignOut={onSignOut}
+            scrollIntoView={openInsulinSettings}
+          />
+        </div>
+      ) : null}
+      </div>
+
       {pendingDelete ? (
-        <div
-          className="confirm-scrim"
-          role="presentation"
-          onClick={() => {
+        <ConfirmScrim
+          onDismiss={() => {
             if (!deleting) setPendingDelete(null)
           }}
         >
@@ -539,44 +650,7 @@ export default function Dashboard({
               </button>
             </div>
           </div>
-        </div>
-      ) : null}
-
-      {page === "profile" ? (
-        <div className="profile-layout">
-          <section className="auth-card dash-card dash-page dash-profile" aria-label="Edit profile">
-            <h1>Edit profile</h1>
-            <p className="lede">Name shows on the dashboard. Email comes from your account.</p>
-            <form className="auth-form" noValidate onSubmit={onSaveProfile}>
-              <div className="field">
-                <label htmlFor={`${uid}-profile-name`}>Display name</label>
-                <input
-                  id={`${uid}-profile-name`}
-                  name="displayName"
-                  type="text"
-                  autoComplete="name"
-                  value={profileName}
-                  onChange={(event) => {
-                    setProfileName(event.target.value)
-                    setProfileOk(null)
-                  }}
-                  required
-                />
-              </div>
-              <div className="field">
-                <label htmlFor={`${uid}-profile-email`}>Email</label>
-                <input id={`${uid}-profile-email`} type="email" value={email} readOnly />
-              </div>
-              <p className={profileError ? "form-message is-error" : profileOk ? "form-message is-success" : "form-message"} role="status">
-                {profileError ?? profileOk ?? ""}
-              </p>
-              <button className="submit" type="submit">
-                Save name
-              </button>
-            </form>
-          </section>
-          <InsulinSettingsForm token={token} onSignOut={onSignOut} scrollIntoView={openInsulinSettings} />
-        </div>
+        </ConfirmScrim>
       ) : null}
     </div>
   )

@@ -1,4 +1,10 @@
 import { apiRequest, bearer } from "./http"
+import {
+  isPreviewToken,
+  previewDeleteInsulinSettings,
+  previewGetInsulinSettings,
+  previewSaveInsulinSettings,
+} from "./preview"
 
 const GLUCOSE_BASE = "/api/glucose"
 
@@ -11,6 +17,7 @@ export type InsulinSettings = {
 }
 
 export function getInsulinSettings(token: string): Promise<{ settings: InsulinSettings | null }> {
+  if (isPreviewToken(token)) return previewGetInsulinSettings()
   return apiRequest<{ settings: InsulinSettings | null }>(GLUCOSE_BASE, "/insulin-settings", {
     headers: bearer(token),
   })
@@ -24,6 +31,7 @@ export function saveInsulinSettings(
     targetGlucoseMmol: number | null
   },
 ): Promise<{ settings: InsulinSettings }> {
+  if (isPreviewToken(token)) return previewSaveInsulinSettings(input)
   return apiRequest<{ settings: InsulinSettings }>(GLUCOSE_BASE, "/insulin-settings", {
     method: "PUT",
     headers: bearer(token),
@@ -32,6 +40,7 @@ export function saveInsulinSettings(
 }
 
 export function deleteInsulinSettings(token: string): Promise<void> {
+  if (isPreviewToken(token)) return previewDeleteInsulinSettings()
   return apiRequest<void>(GLUCOSE_BASE, "/insulin-settings", {
     method: "DELETE",
     headers: bearer(token),

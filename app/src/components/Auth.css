@@ -56,21 +56,16 @@
 .mark {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
   margin: 0 0 28px;
   font-size: 1.35rem;
   font-weight: 700;
   letter-spacing: -0.03em;
 }
 
-.mark-icon {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: var(--accent);
-  color: #fff;
+.sugar-blob-auth {
+  width: clamp(100px, 14vw, 136px);
+  height: clamp(100px, 14vw, 136px);
 }
 
 .brand-title {
@@ -160,12 +155,29 @@
 }
 
 .mode-switch {
+  position: relative;
   display: grid;
   flex: 1;
   grid-template-columns: 1fr 1fr;
   padding: 4px;
   border-radius: 999px;
   background: var(--track);
+}
+
+.mode-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  pointer-events: none;
+}
+
+.mode-stage.is-animating {
+  overflow: hidden;
+  pointer-events: none;
 }
 
 .mode-switch button,
@@ -178,6 +190,8 @@
 }
 
 .mode-switch button {
+  position: relative;
+  z-index: 1;
   border: 0;
   border-radius: 999px;
   padding: 8px 12px;
@@ -185,12 +199,11 @@
   color: var(--muted);
   font-weight: 600;
   cursor: pointer;
+  transition: color 0.25s ease;
 }
 
 .mode-switch button[aria-selected="true"] {
-  background: var(--card);
   color: var(--ink);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
 .theme-toggle,
@@ -376,6 +389,21 @@
   color: var(--ink);
 }
 
+.preview-gate {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.preview-gate .hint {
+  margin-bottom: 0;
+}
+
+.preview-gate .secondary {
+  width: 100%;
+  margin-top: 12px;
+}
+
 .next-steps {
   margin-bottom: 14px;
 }
@@ -415,11 +443,14 @@
     top: 0;
     z-index: 5;
     padding: 16px 0 12px;
-    background: var(--bg);
   }
 
   .narrow-logo .mark {
     margin: 0;
+  }
+
+  .sugar-blob-auth {
+    display: none;
   }
 
   .brand .mark {
