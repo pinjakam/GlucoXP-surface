@@ -1,6 +1,12 @@
-FROM nginx:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.27-alpine
 
 COPY nginx.conf /etc/nginx/nginx.conf
+
+# Rahti runs the container as an arbitrary UID in group 0.
+USER root
+RUN chgrp -R 0 /etc/nginx /var/cache/nginx /var/log/nginx /tmp && \
+    chmod -R g=u /etc/nginx /var/cache/nginx /var/log/nginx /tmp
+USER nginx
 
 EXPOSE 8080
 

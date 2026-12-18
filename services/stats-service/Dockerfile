@@ -11,11 +11,16 @@ RUN npm run build
 FROM node:22-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
+ENV HOME=/tmp
 
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
 COPY --from=build /app/dist ./dist
+
+# Rahti runs the container as an arbitrary UID in group 0.
+RUN chgrp -R 0 /app /tmp && \
+    chmod -R g=u /app /tmp
 
 EXPOSE 3003
 HEALTHCHECK --interval=20s --timeout=5s --start-period=20s --retries=3 \
